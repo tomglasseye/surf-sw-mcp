@@ -40,7 +40,7 @@ test("the best hour is a daylight hour — never the 99 at 19:00, two hours afte
 	assert.ok(!isError, text);
 	assert.match(text, /Perranporth\s+82 .* at 09:00/);
 	assert.doesNotMatch(text, /at 19:00/);
-	assert.match(text, /in the dark are left out \(sunrise 07:01, sunset 17:07\)/);
+	assert.match(text, /Scored from an hour before sunrise to an hour after sunset; hours outside that are left out \(sunrise 07:01, sunset 17:07\)/);
 });
 
 test("an evening after dark says so, rather than ranking the dark", async () => {

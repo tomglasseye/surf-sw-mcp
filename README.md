@@ -196,7 +196,11 @@ words — `src/conditions.js` mirrors the app's `shared/conditions-text.js`:
 - **Daylight only.** Hours outside the daylight window, an hour before sunrise
   to an hour after sunset, are left out of the ranking, and an answer says so.
   A late-October "evening" is all dark, and the answer says that instead of
-  recommending 19:00.
+  recommending 19:00. A best hour in the hour before sunrise or after sunset
+  is named as such: `at 07:00 (first light, before sunrise)`.
+- **Sea temperature.** When the API publishes `summary.seaTemperature`, answers
+  carry a line like `Sea: 12°C — wetsuit: 5/4, boots, gloves optional.` The
+  wetsuit words come from the API, so every client says the same thing.
 - **Confidence.** Days three or more out carry a note; five or more say the
   models often disagree.
 - **Older payloads still work.** Without the v2 fields the rows fall back to
