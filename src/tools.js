@@ -15,6 +15,7 @@ import {
 	daylightOf,
 	isLit,
 	darkness,
+	lightEdge,
 	confidenceNote,
 } from "./when.js";
 import {
@@ -223,6 +224,7 @@ async function rankSpots({
 			),
 			score,
 			time: bestHour ? bestHour.time.slice(11, 16) : (resolution === "day" ? dayTime(day) : null),
+			edge: bestHour ? lightEdge(bestHour.time, day) : null,
 			resolution,
 			detail,
 		});
@@ -246,9 +248,26 @@ function contextNotes(rows, window) {
 	const notes = [];
 	const dark = rows.refDay ? darkness(rows.refDay, window) : null;
 	if (dark && !dark.allDark) notes.push(dark.note);
+	const sea = seaNote(rows.refDay);
+	if (sea) notes.push(sea);
 	const conf = confidenceNote(rows.refDay);
 	if (conf) notes.push(conf);
 	return notes.length ? `${notes.join("\n")}\n` : "";
+}
+
+/**
+ * The day's sea temperature and what to wear, from the API's
+ * summary.seaTemperature (added 3 Dec 2026), or null when the payload has
+ * none. The wetsuit words come from the API, so every client says the same.
+ */
+function seaNote(day) {
+	const sea = day?.summary?.seaTemperature;
+	if (!Number.isFinite(sea?.min)) return null;
+	const t =
+		Number.isFinite(sea.max) && Math.round(sea.max) !== Math.round(sea.min)
+			? `${Math.round(sea.min)}–${Math.round(sea.max)}°C`
+			: `${Math.round(sea.min)}°C`;
+	return `Sea: ${t}${sea.wetsuit ? ` — wetsuit: ${sea.wetsuit}` : ""}.`;
 }
 
 /** The whole window is after dark: say so, and when it is light. */
@@ -278,7 +297,7 @@ function renderTable(rows, limit) {
 			const name = r.name.slice(0, 24).padEnd(25);
 			const score = String(r.score).padStart(3);
 			const dist = `${Math.round(r.km)}km ${r.bearing}`.padEnd(9);
-			const at = r.time ? ` at ${r.time}` : "";
+			const at = r.time ? ` at ${r.time}${r.edge ? ` (${r.edge})` : ""}` : "";
 			return `${rank}. ${name}${score}  ${dist}${at}  ${r.detail}`;
 		})
 		.join("\n");
@@ -576,7 +595,8 @@ export function registerTools(server, { fetchImpl } = {}) {
 			description:
 				"Hour-by-hour forecast and score for a single named surf spot — " +
 				"wave face height at the break, swell, wind relative to the beach, " +
-				"air temperature, both the surf and beach-day scores, the best " +
+				"air and sea temperature with a wetsuit suggestion, both the surf " +
+				"and beach-day scores, the best " +
 				"hour and a one-line verdict for each skill level, and what " +
 				"limits the score. Use when the person names a specific break " +
 				'("how is Fistral looking Saturday?") rather than asking where ' +
@@ -643,6 +663,8 @@ export function registerTools(server, { fetchImpl } = {}) {
 							"(hours from an hour before sunrise to an hour after sunset are scored)",
 					);
 				}
+				const sea = seaNote(day);
+				if (sea) lines.push(sea);
 				const conf = confidenceNote(day);
 				if (conf) lines.push(conf);
 				if (day.day_snapshot?.headline) {
@@ -657,10 +679,11 @@ export function registerTools(server, { fetchImpl } = {}) {
 					for (const sk of SKILLS) {
 						const score = day.surf_score?.scoresBySkill?.[sk];
 						const at = day.best_hour_by_skill?.[sk];
+						const edge = at ? lightEdge(at, day) : null;
 						const advice = day.advice?.[sk];
 						lines.push(
 							`  ${sk.padEnd(13)}${Number.isFinite(score) ? String(Math.round(score)).padStart(3) : "  -"}/100` +
-								`${at ? ` at ${at}` : ""}${advice ? ` — ${advice}` : ""}`,
+								`${at ? ` at ${at}${edge ? ` (${edge})` : ""}` : ""}${advice ? ` — ${advice}` : ""}`,
 						);
 					}
 				} else if (day.best_hour) {

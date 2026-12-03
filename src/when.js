@@ -194,7 +194,40 @@ export function darkness(day, window) {
 	if (dark.length === inWin.length) {
 		return { allDark: true, note: `All of ${window.label} is in the dark on ${day.date} — ${light}.` };
 	}
-	return { allDark: false, note: `Hours in the dark are left out (${light}).` };
+	// Not "hours in the dark are left out": the window starts an hour before
+	// sunrise, so a 07:00 best hour beside an 08:04 sunrise read as a bug.
+	return {
+		allDark: false,
+		note: `Scored from an hour before sunrise to an hour after sunset; hours outside that are left out (${light}).`,
+	};
+}
+
+const toMinutes = (hhmm) => {
+	const m = /^(\d{1,2}):(\d{2})/.exec(hhmm ?? "");
+	return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+
+/**
+ * Whether a forecast hour sits in the twilight the daylight window allows:
+ * "first light, before sunrise" when the middle of its block is before
+ * sunrise, "last light, after sunset" when it is after sunset, else null.
+ * Lets an answer say "at 07:00 (first light, before sunrise)" instead of a
+ * bare 07:00 beside an 08:04 sunrise.
+ *
+ * @param {string} time - "YYYY-MM-DDTHH:MM" or "HH:MM"
+ * @param {object} day - a forecast day with sun.sunrise / sun.sunset
+ * @returns {string|null}
+ */
+export function lightEdge(time, day) {
+	const hhmm = time?.length > 5 ? time.slice(11, 16) : time;
+	const start = toMinutes(hhmm);
+	const rise = toMinutes(day?.sun?.sunrise);
+	const set = toMinutes(day?.sun?.sunset);
+	if (start == null || rise == null || set == null) return null;
+	const mid = start + 30;
+	if (mid < rise) return "first light, before sunrise";
+	if (mid > set) return "last light, after sunset";
+	return null;
 }
 
 /** "Day 3 ahead" style lead, from a forecast day's confidence. */
